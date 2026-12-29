@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Android 11+ package visibility for launcher apps, icon packs, and Aether ecosystem -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="org.adw.launcher.THEMES" />
+        </intent>
+        <intent>
+            <action android:name="com.novalauncher.THEME" />
+        </intent>
+        <package android:name="com.aether.weather" />
+        <package android:name="com.aether.notes" />
+        <package android:name="com.aether.flow" />
+    </queries>
+
+    <application
+        android:name=".AetherApplication"
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.AetherOS">
+
+        <!-- Genuine Android Launcher Activity (selectable as Default Home App) -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:clearTaskOnLaunch="true"
+            android:stateNotNeeded="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- Optional Ambient Lock Presentation (always preserves native Keyguard security) -->
+        <activity
+            android:name=".LockPreviewActivity"
+            android:exported="false"
+            android:showWhenLocked="true"
+            android:theme="@style/Theme.AetherOS" />
+
+        <!-- Read-only Theme Bridge for Aether Weather, Aether Notes, and Aether Flow -->
+        <provider
+            android:name=".provider.AetherThemeProvider"
+            android:authorities="com.aether.os.theme"
+            android:grantUriPermissions="false"
+            android:exported="true" />
+
+        <!-- Optional Notification Listener (activated only if user grants Notification Access) -->
+        <service
+            android:name="com.aether.os.feature.notifications.AetherNotificationListenerService"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+    </application>
+</manifest>
