@@ -1,0 +1,263 @@
+name: Build Aether Ecosystem APKs
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: "APK build type"
+        required: true
+        default: "debug"
+        type: choice
+        options:
+          - debug
+          - release
+      target_app:
+        description: "Build all APKs or select a single module (e.g. aether-home)"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - aether-home
+          - aether-settings
+          - aether-lock
+          - aether-control
+          - aether-notifications
+          - aether-files
+          - aether-gallery
+          - aether-media
+          - aether-browser
+          - aether-reader
+          - aether-translate
+          - aether-print
+          - aether-security-center
+          - aether-weather
+          - aether-notes
+          - aether-flow
+          - aether-calendar
+          - aether-tasks
+          - aether-focus
+          - aether-calculator
+          - aether-recorder
+          - aether-scanner
+          - aether-clock
+          - aether-connect
+          - aether-studio
+          - aether-device-center
+          - aether-automation-studio
+          - aether-vault
+          - aether-backup
+          - aether-sync
+          - aether-ambient
+          - aether-shelf
+          - aether-search
+          - aether-live-capsule
+          - aether-widgets-studio
+          - aether-canvas
+          - aether-profiles
+          - aether-time-machine
+          - aether-companion
+          - aether-diagnostics
+          - aether-accessibility-studio
+          - aether-developer-mode
+          - aether-recovery
+          - aether-personalization-lab
+          - aether-share
+
+permissions:
+  contents: read
+
+env:
+  VERSION: "3.0.0"
+
+jobs:
+  detect-targets:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+      has_targets: ${{ steps.select.outputs.has_targets }}
+      build_type: ${{ steps.select.outputs.build_type }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+
+      - name: Resolve APK build matrix
+        id: select
+        shell: bash
+        run: |
+          python3 - << 'PY'
+          import json, os, subprocess
+
+          ALL_APPS = [
+              "aether-home", "aether-settings", "aether-lock", "aether-control",
+              "aether-notifications", "aether-files", "aether-gallery", "aether-media",
+              "aether-browser", "aether-reader", "aether-translate", "aether-print",
+              "aether-security-center", "aether-weather", "aether-notes", "aether-flow",
+              "aether-calendar", "aether-tasks", "aether-focus", "aether-calculator",
+              "aether-recorder", "aether-scanner", "aether-clock", "aether-connect",
+              "aether-studio", "aether-device-center", "aether-automation-studio",
+              "aether-vault", "aether-backup", "aether-sync", "aether-ambient",
+              "aether-shelf", "aether-search", "aether-live-capsule", "aether-widgets-studio",
+              "aether-canvas", "aether-profiles", "aether-time-machine", "aether-companion",
+              "aether-diagnostics", "aether-accessibility-studio", "aether-developer-mode",
+              "aether-recovery", "aether-personalization-lab", "aether-share"
+          ]
+
+          FEATURE_DEPS = {
+              "feature/home/": ["aether-home"],
+              "feature/icons/": ["aether-home", "aether-studio"],
+              "feature/studio/": ["aether-studio"],
+              "feature/lock/": ["aether-lock"],
+              "feature/control/": ["aether-control"],
+              "feature/notifications/": ["aether-notifications"],
+              "feature/settings/": ["aether-settings"],
+              "feature/modules/": ["aether-settings"],
+              "feature/devicecenter/": ["aether-device-center"],
+          }
+
+          event = os.environ.get("GITHUB_EVENT_NAME", "")
+          req_target = "${{ inputs.target_app }}"
+          req_type = "${{ inputs.build_type }}" or "debug"
+
+          if event == "workflow_dispatch":
+              selected = ALL_APPS if req_target in ("", "all") else [req_target]
+          else:
+              try:
+                  subprocess.check_call(["git", "rev-parse", "--verify", "HEAD~1"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                  out = subprocess.check_output(["git", "diff", "--name-only", "HEAD~1", "HEAD"], text=True)
+                  changed = [line.strip() for line in out.splitlines() if line.strip()]
+              except Exception:
+                  changed = ["core/"]
+
+              rebuild_all = any(
+                  p.startswith("core/")
+                  or p.startswith("gradle/")
+                  or p in ("build.gradle.kts", "settings.gradle.kts", "gradle.properties", ".github/workflows/build-apk.yml")
+                  for p in changed
+              )
+              if rebuild_all:
+                  selected = ALL_APPS
+              else:
+                  picked = set()
+                  for p in changed:
+                      if p.startswith("apps/"):
+                          parts = p.split("/")
+                          if len(parts) >= 2 and parts[1] in ALL_APPS:
+                              picked.add(parts[1])
+                      for prefix, deps in FEATURE_DEPS.items():
+                          if p.startswith(prefix):
+                              picked.update(deps)
+                  selected = [a for a in ALL_APPS if a in picked]
+
+          matrix = {"include": [{"app": a} for a in selected]}
+          with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+              fh.write(f"matrix={json.dumps(matrix)}\n")
+              fh.write(f"has_targets={'true' if selected else 'false'}\n")
+              fh.write(f"build_type={req_type}\n")
+          print(f"Selected {len(selected)} target(s) [{req_type}]: {selected}")
+          PY
+
+  build-apk:
+    needs: detect-targets
+    if: needs.detect-targets.outputs.has_targets == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.detect-targets.outputs.matrix) }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up JDK 17 (Temurin)
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Configure Android SDK (API 35)
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMANAGER=$(command -v sdkmanager || find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)
+          if [ -z "$SDKMANAGER" ]; then
+            echo "::error::sdkmanager not found under $SDK_ROOT"
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Setup Gradle 8.10.2 with caching
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Verify application module exists
+        run: |
+          if [ ! -f "apps/${{ matrix.app }}/build.gradle.kts" ]; then
+            echo "::error::Missing module apps/${{ matrix.app }}/build.gradle.kts"
+            exit 1
+          fi
+
+      - name: Decode release keystore from GitHub Secrets (release only)
+        if: needs.detect-targets.outputs.build_type == 'release'
+        env:
+          AETHER_KEYSTORE_BASE64: ${{ secrets.AETHER_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$AETHER_KEYSTORE_BASE64" ]; then
+            echo "$AETHER_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/aether-release.jks"
+            echo "AETHER_KEYSTORE_PATH=$RUNNER_TEMP/aether-release.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::AETHER_KEYSTORE_BASE64 secret not set; building unsigned release APK."
+          fi
+
+      - name: Build ${{ matrix.app }} (${{ needs.detect-targets.outputs.build_type }})
+        env:
+          AETHER_KEYSTORE_PASSWORD: ${{ secrets.AETHER_KEYSTORE_PASSWORD }}
+          AETHER_KEY_ALIAS: ${{ secrets.AETHER_KEY_ALIAS }}
+          AETHER_KEY_PASSWORD: ${{ secrets.AETHER_KEY_PASSWORD }}
+        run: |
+          BUILD_TYPE="${{ needs.detect-targets.outputs.build_type }}"
+          TASK="assembleDebug"
+          if [ "$BUILD_TYPE" = "release" ]; then
+            TASK="assembleRelease"
+          fi
+          chmod +x ./gradlew 2>/dev/null || true
+          gradle --no-daemon ":apps:${{ matrix.app }}:${TASK}" 2>&1 | tee "build-${{ matrix.app }}.log"
+
+      - name: Verify APK artifact exists
+        id: apk
+        run: |
+          BUILD_TYPE="${{ needs.detect-targets.outputs.build_type }}"
+          APK_DIR="apps/${{ matrix.app }}/build/outputs/apk/${BUILD_TYPE}"
+          APK_FILE=$(find "$APK_DIR" -maxdepth 1 -name "*.apk" | head -n 1 || true)
+          if [ -z "$APK_FILE" ] || [ ! -f "$APK_FILE" ]; then
+            echo "::error::Expected APK not found under $APK_DIR"
+            exit 1
+          fi
+          echo "path=$APK_FILE" >> "$GITHUB_OUTPUT"
+          echo "Found APK: $APK_FILE"
+
+      - name: Upload individual APK artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: ${{ matrix.app }}-v${{ env.VERSION }}-${{ needs.detect-targets.outputs.build_type }}
+          path: ${{ steps.apk.outputs.path }}
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: ${{ matrix.app }}-build-log
+          path: build-${{ matrix.app }}.log
+          if-no-files-found: ignore
