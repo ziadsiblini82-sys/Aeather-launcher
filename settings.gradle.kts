@@ -1,0 +1,86 @@
+pluginManagement {
+    repositories {
+        google {
+            content {
+                includeGroupByRegex("com\\.android.*")
+                includeGroupByRegex("com\\.google.*")
+                includeGroupByRegex("androidx.*")
+            }
+        }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = "AetherOS"
+
+include(":app")
+include(":core:model")
+include(":core:theme")
+include(":core:designsystem")
+include(":core:data")
+include(":core:system")
+include(":core:bridge")
+include(":feature:home")
+include(":feature:icons")
+include(":feature:studio")
+include(":feature:lock")
+include(":feature:control")
+include(":feature:notifications")
+include(":feature:settings")
+include(":feature:modules")
+include(":feature:devicecenter")
+include(":core:appkit")
+include(":apps:aether-home")
+include(":apps:aether-settings")
+include(":apps:aether-lock")
+include(":apps:aether-control")
+include(":apps:aether-notifications")
+include(":apps:aether-files")
+include(":apps:aether-gallery")
+include(":apps:aether-media")
+include(":apps:aether-browser")
+include(":apps:aether-reader")
+include(":apps:aether-translate")
+include(":apps:aether-print")
+include(":apps:aether-security-center")
+include(":apps:aether-weather")
+include(":apps:aether-notes")
+include(":apps:aether-flow")
+include(":apps:aether-calendar")
+include(":apps:aether-tasks")
+include(":apps:aether-focus")
+include(":apps:aether-calculator")
+include(":apps:aether-recorder")
+include(":apps:aether-scanner")
+include(":apps:aether-clock")
+include(":apps:aether-connect")
+include(":apps:aether-studio")
+include(":apps:aether-device-center")
+include(":apps:aether-automation-studio")
+include(":apps:aether-vault")
+include(":apps:aether-backup")
+include(":apps:aether-sync")
+include(":apps:aether-ambient")
+include(":apps:aether-shelf")
+include(":apps:aether-search")
+include(":apps:aether-live-capsule")
+include(":apps:aether-widgets-studio")
+include(":apps:aether-canvas")
+include(":apps:aether-profiles")
+include(":apps:aether-time-machine")
+include(":apps:aether-companion")
+include(":apps:aether-diagnostics")
+include(":apps:aether-accessibility-studio")
+include(":apps:aether-developer-mode")
+include(":apps:aether-recovery")
+include(":apps:aether-personalization-lab")
+include(":apps:aether-share")
